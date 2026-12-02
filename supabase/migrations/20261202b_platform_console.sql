@@ -173,9 +173,6 @@ revoke insert, update, delete on public.credit_ledger from anon, authenticated;
 --   insert into public.platform_admins (user_id)
 --     select id from auth.users where lower(email) = 'owner@your-domain.com' on conflict do nothing;
 
--- Existing company: free trial minutes so calling keeps working (adjustable in the console).
-insert into public.credit_ledger (workspace_id, minutes, note, created_by)
-  select w.id, 100, 'Trial credits (existing workspace)', null from public.workspaces w
-  where not exists (select 1 from public.credit_ledger l where l.workspace_id = w.id);
+-- No free or trial minutes are given automatically: the platform admin adds credits in the console.
 
 commit;

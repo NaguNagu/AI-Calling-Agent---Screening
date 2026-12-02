@@ -49,7 +49,7 @@ function InviteResult({ result, onClose }) {
 }
 
 function NewCompanyModal({ onClose, onCreated, notify }) {
-  const [form, setForm] = useState({ name: '', ownerEmail: '', plan: 'trial', minutes: '100' })
+  const [form, setForm] = useState({ name: '', ownerEmail: '', plan: 'trial', minutes: '0' })
   const [busy, setBusy] = useState(false)
   const set = (key) => (event) => setForm(current => ({ ...current, [key]: event.target.value }))
   const create = async (event) => {
