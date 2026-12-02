@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
-import { Button, Field } from '../components/ui'
+import { Brand, Button, Field } from '../components/ui'
+import { PRODUCT_NAME } from '../lib/brand'
 import { supabase } from '../lib/supabase'
 
-export default function Login() {
+export default function Login({ notice = '' }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(notice)
   const [busy, setBusy] = useState(false)
 
   const signIn = async (event) => {
@@ -25,28 +26,28 @@ export default function Login() {
   return (
     <main className="login">
       <section className="login-side">
-        <div className="brand brand-light"><span className="brand-mark">K</span><span><b>Kural AI</b><small>AI screening studio</small></span></div>
+        <Brand tone="light" />
         <div className="login-pitch">
           <h1>Screen every candidate with a friendly phone call.</h1>
-          <p>Kural AI calls your candidates in English, Tamil or Hindi, asks your screening questions, and puts their answers in one place.</p>
+          <p>{PRODUCT_NAME} calls your candidates in English, Tamil or Hindi, asks your screening questions, and puts their answers in one place.</p>
           <ul>
             <li><Icon name="phone" size={16} />Calls hundreds of candidates for you</li>
             <li><Icon name="globe" size={16} />Speaks English, Tamil and Hindi</li>
             <li><Icon name="star" size={16} />You review the answers and shortlist</li>
           </ul>
         </div>
-        <small className="login-foot">© {new Date().getFullYear()} Kural AI</small>
+        <small className="login-foot">© {new Date().getFullYear()} {PRODUCT_NAME}</small>
       </section>
       <section className="login-main">
         <form className="login-form" onSubmit={signIn}>
-          <div className="brand login-brand-mobile"><span className="brand-mark">K</span><span><b>Kural AI</b><small>AI screening studio</small></span></div>
+          <Brand className="login-brand-mobile" />
           <h2>Sign in</h2>
           <p className="muted">Welcome back. Enter your work email to continue.</p>
           <Field label="Email address"><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required autoFocus /></Field>
           <Field label="Password"><input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" required /></Field>
           {error && <div className="alert"><Icon name="alert" size={16} />{error}</div>}
           <Button variant="primary" size="lg" type="submit" className="full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-          <p className="muted small center"><Icon name="lock" size={13} /> Private workspace. Ask your admin if you need access.</p>
+          <p className="muted small center"><Icon name="lock" size={13} /> Your company’s private workspace. Ask your admin for an invite.</p>
         </form>
       </section>
     </main>

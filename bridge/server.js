@@ -131,10 +131,10 @@ class ScreeningSession {
 
   async start() {
     const intro = this.language === 'Tamil'
-      ? `வணக்கம், வேலை வாய்ப்பு தொடர்பான ஆரம்பத் தேர்வுக்காக ${this.metadata.callerName || 'Kural AI'} சார்பில் அழைக்கிறோம். ${this.metadata.candidateName || 'உங்களிடம்'} பேசலாமா?`
+      ? `வணக்கம், வேலை வாய்ப்பு தொடர்பான ஆரம்பத் தேர்வுக்காக ${this.metadata.callerName || 'SymphoKural'} சார்பில் அழைக்கிறோம். ${this.metadata.candidateName || 'உங்களிடம்'} பேசலாமா?`
       : this.language === 'Hindi'
-        ? `नमस्ते, नौकरी की प्रारंभिक स्क्रीनिंग के लिए ${this.metadata.callerName || 'Kural AI'} से कॉल कर रहे हैं। क्या मैं ${this.metadata.candidateName || 'आपसे'} बात कर सकता हूँ?`
-        : `Hello, this is ${this.metadata.callerName || 'Kural AI'} calling for a job screening. May I speak with ${this.metadata.candidateName || 'you'}?`
+        ? `नमस्ते, नौकरी की प्रारंभिक स्क्रीनिंग के लिए ${this.metadata.callerName || 'SymphoKural'} से कॉल कर रहे हैं। क्या मैं ${this.metadata.candidateName || 'आपसे'} बात कर सकता हूँ?`
+        : `Hello, this is ${this.metadata.callerName || 'SymphoKural'} calling for a job screening. May I speak with ${this.metadata.candidateName || 'you'}?`
     // Only greet here. The first question is asked after the candidate replies.
     await this.sendAudio(intro)
   }
@@ -179,7 +179,7 @@ class ScreeningSession {
   }
 }
 
-const server = http.createServer((_request, response) => { response.writeHead(200, { 'content-type': 'text/plain' }); response.end('Kural AI voice bridge is running') })
+const server = http.createServer((_request, response) => { response.writeHead(200, { 'content-type': 'text/plain' }); response.end('SymphoKural voice bridge is running') })
 const wss = new WebSocketServer({ server, path: '/stream' })
 
 wss.on('connection', (socket) => {
@@ -222,4 +222,4 @@ wss.on('connection', (socket) => {
   socket.on('error', (error) => console.error('Plivo stream error:', error.message))
 })
 
-server.listen(PORT, () => console.log(`Kural AI voice bridge listening on port ${PORT}`))
+server.listen(PORT, () => console.log(`SymphoKural voice bridge listening on port ${PORT}`))

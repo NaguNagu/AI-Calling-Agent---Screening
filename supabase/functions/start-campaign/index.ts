@@ -31,10 +31,18 @@ Deno.serve(async (request) => {
   if (!serviceRoleKey || !authId || !authToken || !fromNumber) return json({ error: 'Calling secrets are not configured' }, 500)
 
   const dbHeaders = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' }
-  const campaignResponse = await fetch(`${supabaseUrl}/rest/v1/campaigns?id=eq.${encodeURIComponent(campaignId)}&select=id,status`, { headers: dbHeaders })
+  // Read the campaign with the caller's own login, so only members of its workspace can start it.
+  const campaignResponse = await fetch(`${supabaseUrl}/rest/v1/campaigns?id=eq.${encodeURIComponent(campaignId)}&select=id,status,workspace_id`, { headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` } })
   const campaigns = await campaignResponse.json()
   if (!campaignResponse.ok || !campaigns?.[0]) return json({ error: 'Campaign not found' }, 404)
   if (campaigns[0].status === 'in_progress') return json({ error: 'This campaign is already in progress' }, 409)
+
+  // Stop when the company is suspended or has used all its calling credits.
+  const balanceResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/workspace_credit_balance`, { method: 'POST', headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ws: campaigns[0].workspace_id }) })
+  const balance = balanceResponse.ok ? (await balanceResponse.json())?.[0] : null
+  if (!balance) return json({ error: 'Could not check your calling credits. Please try again.' }, 500)
+  if (balance.status !== 'active') return json({ error: 'Calling is paused for this workspace. Please contact SymphoKural support.' }, 403)
+  if (Number(balance.balance) <= 0) return json({ error: 'Your workspace has no calling minutes left. Please contact SymphoKural to add credits.' }, 402)
 
   const candidateResponse = await fetch(`${supabaseUrl}/rest/v1/candidates?campaign_id=eq.${encodeURIComponent(campaignId)}&status=in.(not_contacted,failed,no_answer,screening_incomplete)&select=id,mobile_number`, { headers: dbHeaders })
   const candidates = await candidateResponse.json()

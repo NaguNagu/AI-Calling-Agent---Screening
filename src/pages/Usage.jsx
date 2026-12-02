@@ -1,4 +1,5 @@
 import Icon from '../components/Icon'
+import { PRODUCT_NAME } from '../lib/brand'
 import { EmptyState, Progress } from '../components/ui'
 import { formatCurrency, formatDateTime, formatMinutes, isThisMonth } from '../lib/format'
 
@@ -30,7 +31,7 @@ export default function Usage({ data }) {
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Usage</h1><p className="muted">Call minutes recorded for every call Kural AI has made.</p></div></div>
+      <div className="page-head"><div><h1>Usage</h1><p className="muted">Call minutes recorded for every call {PRODUCT_NAME} has made in this workspace.</p></div></div>
 
       <section className="stats">
         <Stat icon="clock" tone="violet" label={`Minutes in ${monthName}`} value={formatMinutes(sum(thisMonth))} detail={`${thisMonth.length} call${thisMonth.length === 1 ? '' : 's'} this month`} />

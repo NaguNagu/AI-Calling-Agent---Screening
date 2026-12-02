@@ -26,7 +26,7 @@ function parseCsv(text) {
   return { rows }
 }
 
-export default function CampaignForm({ campaign, onClose, onSaved, notify }) {
+export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, notify }) {
   const editing = Boolean(campaign?.id)
   const [form, setForm] = useState(empty)
   const [questions, setQuestions] = useState('')
@@ -84,7 +84,7 @@ export default function CampaignForm({ campaign, onClose, onSaved, notify }) {
     const payload = { ...form, name: form.name.trim(), job_location: form.job_location.trim() || null, company_name: form.company_name.trim() || null, caller_name: form.caller_name.trim() || 'Anitha', jd_text: form.jd_text.trim() || null }
     const { data, error } = editing
       ? await supabase.from('campaigns').update(payload).eq('id', campaign.id).select('id, name').single()
-      : await supabase.from('campaigns').insert({ ...payload, status: 'created' }).select('id, name').single()
+      : await supabase.from('campaigns').insert({ ...payload, workspace_id: workspaceId, status: 'created' }).select('id, name').single()
     if (error) { setSaving(false); notify({ tone: 'danger', text: `Campaign wasn’t saved: ${error.message}` }); return }
 
     const problems = []

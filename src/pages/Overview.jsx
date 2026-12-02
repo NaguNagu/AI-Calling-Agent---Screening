@@ -1,4 +1,5 @@
 import Icon from '../components/Icon'
+import { PRODUCT_NAME } from '../lib/brand'
 import { Avatar, Badge, Button, EmptyState, Progress, StatusBadge } from '../components/ui'
 import { SCREENED, campaignState, displayName, formatDateTime, formatDuration, formatMinutes, greeting, isThisMonth, latestCall, needsReview, todayLabel } from '../lib/format'
 
@@ -87,7 +88,7 @@ export default function Overview({ user, data, go, actions }) {
           ))}
         </section>
       ) : (
-        <div className="card"><EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create your first campaign</Button>}>Create a campaign with your job details and questions, add contacts, and Kural AI will call them for you.</EmptyState></div>
+        <div className="card"><EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create your first campaign</Button>}>Create a campaign with your job details and questions, add contacts, and {PRODUCT_NAME} will call them for you.</EmptyState></div>
       )}
 
       <section className="split">

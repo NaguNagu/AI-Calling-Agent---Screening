@@ -1,8 +1,8 @@
-# Kural AI Edge Functions
+# SymphoKural Edge Functions
 
 These functions keep Plivo credentials on the server and are not included in the browser bundle.
 
-- `start-call` authenticates the signed-in Kural AI user and starts an outbound Plivo call.
+- `start-call` authenticates the signed-in SymphoKural user and starts an outbound Plivo call.
 - `plivo-answer` returns a bidirectional Plivo `<Stream>` when `KURAL_STREAM_URL` is configured.
 
 The WebSocket bridge is in `/bridge` because live audio connections should run on a Node/WebSocket host rather than an Edge Function.

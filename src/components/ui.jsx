@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { decisionMeta, initials, statusMeta } from '../lib/format'
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from '../lib/brand'
 
 export function Button({ variant = 'secondary', size, icon, children, className = '', ...props }) {
   return (
@@ -129,4 +130,23 @@ export function Field({ label, hint, children, className = '' }) {
       {children}
     </label>
   )
+}
+
+export function Brand({ tone = '', size = '', tagline = true, className = '' }) {
+  return (
+    <div className={`brand ${tone ? `brand-${tone}` : ''} ${size ? `brand-${size}` : ''} ${className}`}>
+      <span className="brand-mark" aria-hidden="true">SK</span>
+      <span><b>{PRODUCT_NAME}</b>{tagline && <small>{PRODUCT_TAGLINE}</small>}</span>
+    </div>
+  )
+}
+
+export const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', recruiter: 'Recruiter' }
+export const ROLE_HELP = {
+  owner: 'Full control, including the team and billing.',
+  admin: 'Manages the team and settings, and runs campaigns.',
+  recruiter: 'Runs campaigns, calls contacts and reviews answers.',
+}
+export function RoleBadge({ role }) {
+  return <Badge tone={role === 'owner' ? 'brand' : role === 'admin' ? 'info' : 'neutral'} dot={false}>{ROLE_LABELS[role] || role}</Badge>
 }

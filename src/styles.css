@@ -433,3 +433,60 @@ input[type=checkbox], input[type=radio] { accent-color: var(--brand); width: 16p
   .drawer-head, .drawer-body { padding-left: 16px; padding-right: 16px; }
   .decision-group { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- SymphoKural: brand, workspaces and team (Phase 1) ---------- */
+.brand-mark { font-size: 13px; letter-spacing: -.02em; }
+.brand-sm .brand-mark { font-size: 11px; }
+.badge-brand { background: var(--brand-soft); color: var(--brand); }
+
+.workspace-switch { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.workspace-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; flex-shrink: 0; }
+.workspace-icon-lg { width: 48px; height: 48px; border-radius: 12px; }
+.workspace-text { flex: 1; min-width: 0; display: grid; }
+.workspace-text small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.workspace-text b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-text select { border: 0; background: transparent; padding: 0; font-weight: 600; font-size: 13px; width: 100%; box-shadow: none; min-height: 0; height: auto; }
+.workspace-switch .badge { font-size: 11px; }
+
+.role-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.role-grid p { margin-top: 6px; }
+.select-role { min-width: 130px; }
+.btn-danger-text { color: var(--danger); }
+.btn-danger-text:hover:not(:disabled) { background: var(--danger-bg); }
+.avatar-pending { background: var(--neutral-bg); color: var(--muted); }
+
+.invite-link { display: flex; gap: 8px; }
+.invite-link input { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-2); background: var(--surface-2); }
+.plain-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
+.plain-fieldset:disabled .provider { cursor: default; opacity: .75; }
+
+.onboarding { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(circle at 80% 0%, var(--brand-soft), transparent 55%), var(--bg); }
+.onboarding-card { width: 100%; max-width: 440px; display: grid; gap: 20px; padding: 32px; }
+.onboarding-card h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.onboarding-card h2 + p { margin-top: 6px; }
+.link-btn { border: 0; background: none; color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; justify-self: center; cursor: pointer; padding: 4px; }
+.link-btn:hover { color: var(--text); }
+
+@media (max-width: 640px) {
+  .role-options, .role-grid { grid-template-columns: 1fr; }
+  .invite-link { flex-direction: column; }
+  .onboarding-card { padding: 24px 20px; }
+}
+
+/* ---------- SymphoKural: platform console and credits ---------- */
+.text-danger { color: var(--danger) !important; }
+.text-success { color: var(--success) !important; }
+.text-warning { color: var(--warning) !important; }
+.console-badge { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--brand); color: var(--accent); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
+.console-workspaces { display: grid; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; }
+.console-workspaces small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 0 12px 4px; }
+.ledger { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: 220px; overflow-y: auto; }
+.ledger li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
+.ledger li:last-child { border-bottom: 0; }
+.ledger li span:first-child { font-weight: 600; }
+.credit-pill { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+.credit-pill b { margin-left: auto; color: var(--text); }
+.credit-pill.low { border-color: #fcd34d; background: var(--warning-bg); }
+.credit-pill.empty { border-color: #fca5a5; background: var(--danger-bg); color: var(--danger); }
+@media (max-width: 640px) { .ledger li { grid-template-columns: 70px minmax(0, 1fr); } .ledger li small { grid-column: 1 / -1; } }

@@ -10,7 +10,7 @@ Deno.serve(async (request) => {
 
   // Keep a simple fallback so the phone setup remains testable before the bridge is hosted.
   if (!supabaseUrl || !serviceRoleKey || !streamUrl || !candidateId || !callId) {
-    return xmlResponse(`<?xml version="1.0" encoding="UTF-8"?><Response><Speak language="en-US" voice="WOMAN">Hello. This is a test call from Kural AI Screening. Your AI screening call setup is working.</Speak><Hangup/></Response>`)
+    return xmlResponse(`<?xml version="1.0" encoding="UTF-8"?><Response><Speak language="en-US" voice="WOMAN">Hello. This is a test call from SymphoKural. Your AI screening call setup is working.</Speak><Hangup/></Response>`)
   }
 
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` }
@@ -30,7 +30,7 @@ Deno.serve(async (request) => {
     `callId=${encodeURIComponent(callId)}`,
     `candidateId=${encodeURIComponent(candidateId)}`,
     `language=${encodeURIComponent(language)}`,
-    `callerName=${encodeURIComponent(campaign?.caller_name || 'Kural AI')}`,
+    `callerName=${encodeURIComponent(campaign?.caller_name || 'SymphoKural')}`,
     `companyDisclosure=${encodeURIComponent(campaign?.company_disclosure || 'if_asked')}`,
     `companyName=${encodeURIComponent(campaign?.company_name || '')}`,
     `questions=${encodeURIComponent(JSON.stringify(questions || []))}`,
