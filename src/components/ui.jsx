@@ -150,3 +150,17 @@ export const ROLE_HELP = {
 export function RoleBadge({ role }) {
   return <Badge tone={role === 'owner' ? 'brand' : role === 'admin' ? 'info' : 'neutral'} dot={false}>{ROLE_LABELS[role] || role}</Badge>
 }
+
+// Every password box uses this, so each one has a show/hide eye button.
+export function PasswordInput({ className = '', ...props }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <span className={`password-input ${className}`}>
+      <input {...props} type={visible ? 'text' : 'password'} />
+      <button type="button" className="password-toggle" onClick={(event) => { event.preventDefault(); setVisible(v => !v) }}
+        aria-label={visible ? 'Hide password' : 'Show password'} title={visible ? 'Hide password' : 'Show password'} aria-pressed={visible}>
+        <Icon name={visible ? 'eyeOff' : 'eye'} size={17} />
+      </button>
+    </span>
+  )
+}

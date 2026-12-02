@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
-import { Brand, Button, Field } from '../components/ui'
+import { Brand, Button, Field, PasswordInput } from '../components/ui'
 import { PRODUCT_NAME } from '../lib/brand'
 import { supabase } from '../lib/supabase'
 
@@ -44,7 +44,7 @@ export default function Login({ notice = '' }) {
           <h2>Sign in</h2>
           <p className="muted">Welcome back. Enter your work email to continue.</p>
           <Field label="Email address"><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required autoFocus /></Field>
-          <Field label="Password"><input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" required /></Field>
+          <Field label="Password"><PasswordInput autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" required /></Field>
           {error && <div className="alert"><Icon name="alert" size={16} />{error}</div>}
           <Button variant="primary" size="lg" type="submit" className="full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
           <p className="muted small center"><Icon name="lock" size={13} /> Your company’s private workspace. Ask your admin for an invite.</p>

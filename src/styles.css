@@ -490,3 +490,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--brand); width: 16p
 .credit-pill.low { border-color: #fcd34d; background: var(--warning-bg); }
 .credit-pill.empty { border-color: #fca5a5; background: var(--danger-bg); color: var(--danger); }
 @media (max-width: 640px) { .ledger li { grid-template-columns: 70px minmax(0, 1fr); } .ledger li small { grid-column: 1 / -1; } }
+
+/* Password box with show/hide eye */
+.password-input { position: relative; display: block; }
+.password-input input { width: 100%; padding-right: 44px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 6px; cursor: pointer; }
+.password-toggle:hover { color: var(--text); background: var(--surface-2); }
+.password-toggle:focus-visible { outline: 2px solid var(--brand-ring); }

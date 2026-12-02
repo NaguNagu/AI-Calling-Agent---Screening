@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
-import { Brand, Button, Field } from '../components/ui'
+import { Brand, Button, Field, PasswordInput } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { PRODUCT_NAME } from '../lib/brand'
 
@@ -39,8 +39,8 @@ export function SetPassword({ user, onDone, onSignOut }) {
     <OnboardingFrame title={`Welcome to ${PRODUCT_NAME}`} text={`You’re signed in as ${user.email}. Choose a password so you can sign in again later.`} onSignOut={onSignOut}>
       <form className="form" onSubmit={save}>
         <Field label="Your name"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Priya Raman" required autoFocus /></Field>
-        <Field label="New password" hint="At least 8 characters"><input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required /></Field>
-        <Field label="Repeat password"><input type="password" autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} required /></Field>
+        <Field label="New password" hint="At least 8 characters"><PasswordInput autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required /></Field>
+        <Field label="Repeat password"><PasswordInput autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} required /></Field>
         {error && <div className="alert"><Icon name="alert" size={16} />{error}</div>}
         <Button variant="primary" size="lg" type="submit" className="full" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Continue'}</Button>
       </form>
