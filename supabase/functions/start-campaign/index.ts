@@ -1,3 +1,5 @@
+import { dialContact } from '../_shared/dial.ts'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -5,11 +7,6 @@ const corsHeaders = {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-const normalizeIndianNumber = (value: string) => {
-  const digits = String(value || '').replace(/[^0-9]/g, '')
-  const normalized = digits.length === 10 ? `+91${digits}` : digits.length === 11 && digits.startsWith('0') ? `+91${digits.slice(1)}` : digits.length === 12 && digits.startsWith('91') ? `+${digits}` : String(value || '').trim()
-  return /^\+91[6-9]\d{9}$/.test(normalized) ? normalized : null
-}
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -25,10 +22,7 @@ Deno.serve(async (request) => {
   const { campaign_id: campaignId } = await request.json()
   if (!campaignId) return json({ error: 'campaign_id is required' }, 400)
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const authId = Deno.env.get('PLIVO_AUTH_ID')
-  const authToken = Deno.env.get('PLIVO_AUTH_TOKEN')
-  const fromNumber = Deno.env.get('PLIVO_FROM_NUMBER')
-  if (!serviceRoleKey || !authId || !authToken || !fromNumber) return json({ error: 'Calling secrets are not configured' }, 500)
+  if (!serviceRoleKey) return json({ error: 'Calling is not configured on the server' }, 500)
 
   const dbHeaders = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' }
   // Read the campaign with the caller's own login, so only members of its workspace can start it.
@@ -52,31 +46,18 @@ Deno.serve(async (request) => {
   await fetch(`${supabaseUrl}/rest/v1/campaigns?id=eq.${encodeURIComponent(campaignId)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'in_progress' }) })
   let started = 0
   let failed = 0
+  let setupProblem = ''
   for (const candidate of candidates) {
-    const toNumber = normalizeIndianNumber(candidate.mobile_number)
-    if (!toNumber) {
-      failed += 1
-      await fetch(`${supabaseUrl}/rest/v1/candidates?id=eq.${encodeURIComponent(candidate.id)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'failed' }) })
-      continue
-    }
-    const callInsert = await fetch(`${supabaseUrl}/rest/v1/calls`, { method: 'POST', headers: { ...dbHeaders, Prefer: 'return=representation' }, body: JSON.stringify({ candidate_id: candidate.id, provider: 'plivo', status: 'queued' }) })
-    const callRows = await callInsert.json()
-    const callId = callRows?.[0]?.id
-    if (!callId) { failed += 1; continue }
-    const answerUrl = `${supabaseUrl}/functions/v1/plivo-answer?call_id=${encodeURIComponent(callId)}&candidate_id=${encodeURIComponent(candidate.id)}`
-    const hangupUrl = `${supabaseUrl}/functions/v1/plivo-hangup?call_id=${encodeURIComponent(callId)}`
-    const form = new URLSearchParams({ from: fromNumber, to: toNumber, answer_url: answerUrl, answer_method: 'POST', hangup_url: hangupUrl, hangup_method: 'POST' })
-    const plivoResponse = await fetch(`https://api.plivo.com/v1/Account/${authId}/Call/`, { method: 'POST', headers: { Authorization: `Basic ${btoa(`${authId}:${authToken}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
-    const result = await plivoResponse.json()
-    if (!plivoResponse.ok) {
-      failed += 1
-      await fetch(`${supabaseUrl}/rest/v1/calls?id=eq.${encodeURIComponent(callId)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'failed', failure_reason: result?.error || 'Plivo could not start the call' }) })
-      await fetch(`${supabaseUrl}/rest/v1/candidates?id=eq.${encodeURIComponent(candidate.id)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'failed' }) })
-    } else {
-      started += 1
-      await fetch(`${supabaseUrl}/rest/v1/calls?id=eq.${encodeURIComponent(callId)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ provider_call_id: result.request_uuid }) })
-      await fetch(`${supabaseUrl}/rest/v1/candidates?id=eq.${encodeURIComponent(candidate.id)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'calling' }) })
-    }
+    const result = await dialContact({ id: candidate.id, mobile_number: candidate.mobile_number, workspace_id: campaigns[0].workspace_id })
+    if (result.ok) { started += 1; continue }
+    // A setup problem (no number, service not connected) affects every contact: stop and say so.
+    if ([409, 500, 503].includes(result.status)) { setupProblem = result.error; break }
+    failed += 1
+    await fetch(`${supabaseUrl}/rest/v1/candidates?id=eq.${encodeURIComponent(candidate.id)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'failed' }) })
+  }
+  if (setupProblem && !started) {
+    await fetch(`${supabaseUrl}/rest/v1/campaigns?id=eq.${encodeURIComponent(campaignId)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: campaigns[0].status === 'in_progress' ? 'created' : campaigns[0].status }) })
+    return json({ error: setupProblem }, 409)
   }
   if (!started) await fetch(`${supabaseUrl}/rest/v1/campaigns?id=eq.${encodeURIComponent(campaignId)}`, { method: 'PATCH', headers: dbHeaders, body: JSON.stringify({ status: 'error' }) })
   return json({ ok: started > 0, started, failed, message: `${started} call(s) started${failed ? `, ${failed} failed` : ''}. Completed contacts were skipped.` })

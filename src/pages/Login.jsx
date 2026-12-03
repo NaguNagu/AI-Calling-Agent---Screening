@@ -28,12 +28,12 @@ export default function Login({ notice = '' }) {
       <section className="login-side">
         <Brand tone="light" />
         <div className="login-pitch">
-          <h1>Screen every candidate with a friendly phone call.</h1>
-          <p>{PRODUCT_NAME} calls your candidates in English, Tamil or Hindi, asks your screening questions, and puts their answers in one place.</p>
+          <h1>Friendly AI phone calls for every business.</h1>
+          <p>{PRODUCT_NAME} calls your customers and contacts in English and 11 Indian languages, asks your questions, and puts every answer in one place.</p>
           <ul>
-            <li><Icon name="phone" size={16} />Calls hundreds of candidates for you</li>
-            <li><Icon name="globe" size={16} />Speaks English, Tamil and Hindi</li>
-            <li><Icon name="star" size={16} />You review the answers and shortlist</li>
+            <li><Icon name="phone" size={16} />Calls hundreds of people for you</li>
+            <li><Icon name="globe" size={16} />Speaks English and 11 Indian languages</li>
+            <li><Icon name="star" size={16} />You review the answers and follow up</li>
           </ul>
         </div>
         <small className="login-foot">© {new Date().getFullYear()} {PRODUCT_NAME}</small>

@@ -3,6 +3,7 @@ import Icon from './Icon'
 import { Button, Field, IconButton, Modal, StatusBadge } from './ui'
 import { supabase } from '../lib/supabase'
 import { PURPOSES } from '../lib/purposes'
+import { LANGUAGES } from '../lib/languages'
 
 const empty = { name: '', purpose: 'other', company_name: '', company_disclosure: 'if_asked', primary_language: 'English', caller_name: 'Anitha', call_opening: '', jd_text: '' }
 
@@ -150,7 +151,7 @@ export default function CampaignForm({ workspaceId, campaign, draft, onClose, on
             <div className="form-section-head"><span className="step">2</span><div><h3>The call</h3><p className="muted small">How the voice agent introduces itself and what it asks.</p></div></div>
             <div className="grid-2">
               <Field label="Call language">
-                <select value={form.primary_language} onChange={set('primary_language')}><option>English</option><option>Tamil</option><option>Hindi</option></select>
+                <select value={form.primary_language} onChange={set('primary_language')}>{LANGUAGES.map(l => <option key={l}>{l}</option>)}</select>
               </Field>
               <Field label="Caller name" hint="The name the agent uses"><input value={form.caller_name} onChange={set('caller_name')} placeholder="Anitha" /></Field>
             </div>

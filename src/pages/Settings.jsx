@@ -5,18 +5,14 @@ import { supabase } from '../lib/supabase'
 import { displayName } from '../lib/format'
 import ChangePassword from '../components/ChangePassword'
 
-const PROVIDERS = [
-  { value: 'plivo_sarvam', title: 'Plivo + Sarvam', text: 'Plivo places the phone calls in India; Sarvam listens and speaks in English, Tamil and Hindi.' },
-  { value: 'sarvam_voice_agents', title: 'Sarvam Voice Agents', text: 'Sarvam handles both the phone calls and the voice agent.' },
-]
+const SERVICE_NAMES = { sarvam: 'Sarvam Voice Agents', plivo: 'Plivo' }
 
 export default function Settings({ user, workspace, notify, onSignOut, onWorkspaceRenamed }) {
   const canManage = ['owner', 'admin'].includes(workspace.role)
   const [companyName, setCompanyName] = useState(workspace.name)
-  const [provider, setProvider] = useState('plivo_sarvam')
-  const [phoneNumber, setPhoneNumber] = useState('')
-  const [plivoReady, setPlivoReady] = useState(false)
-  const [sarvamReady, setSarvamReady] = useState(false)
+  const [calling, setCalling] = useState(null)
+  const [numbers, setNumbers] = useState([])
+  const [chosen, setChosen] = useState('')
   const [saving, setSaving] = useState(false)
   const [name, setName] = useState(displayName(user))
 
@@ -33,22 +29,26 @@ export default function Settings({ user, workspace, notify, onSignOut, onWorkspa
     if (!error) onWorkspaceRenamed()
   }
 
+  // The numbers the SymphoKural team has given this company, and the one it calls from.
   useEffect(() => {
-    supabase.from('workspace_settings').select('telephony_provider, phone_number, plivo_ready, sarvam_ready').eq('workspace_id', workspace.id).maybeSingle().then(({ data }) => {
-      if (!data) return
-      setProvider(data.telephony_provider || 'plivo_sarvam')
-      setPhoneNumber(data.phone_number || '')
-      setPlivoReady(Boolean(data.plivo_ready))
-      setSarvamReady(Boolean(data.sarvam_ready))
+    Promise.all([
+      supabase.from('workspaces').select('call_provider, caller_number_id').eq('id', workspace.id).single(),
+      supabase.from('phone_numbers').select('id, number, provider, label').eq('workspace_id', workspace.id).order('created_at'),
+    ]).then(([w, n]) => {
+      setCalling(w.data || { call_provider: 'sarvam', caller_number_id: null })
+      setChosen(w.data?.caller_number_id || '')
+      setNumbers(n.data || [])
     })
   }, [workspace.id])
 
-  const save = async (event) => {
+  const saveNumber = async (event) => {
     event.preventDefault()
     setSaving(true)
-    const { error } = await supabase.from('workspace_settings').upsert({ workspace_id: workspace.id, telephony_provider: provider, phone_number: phoneNumber.trim() || null, plivo_ready: plivoReady, sarvam_ready: sarvamReady }, { onConflict: 'workspace_id' })
+    const { error } = await supabase.from('workspaces').update({ caller_number_id: chosen || null, updated_at: new Date().toISOString() }).eq('id', workspace.id)
     setSaving(false)
-    notify(error ? { tone: 'danger', text: `Settings weren’t saved: ${error.message}` } : { text: 'Settings saved.' })
+    if (error) { notify({ tone: 'danger', text: `Number wasn’t changed: ${error.message}` }); return }
+    setCalling(current => ({ ...current, caller_number_id: chosen || null }))
+    notify({ text: `Calls will now come from ${numbers.find(n => n.id === chosen)?.number || 'no number'}.` })
   }
 
   return (
@@ -84,32 +84,29 @@ export default function Settings({ user, workspace, notify, onSignOut, onWorkspa
         )}
       </form>
 
-      <form className="card settings-section" onSubmit={save}>
-        <div className="settings-label"><h2>Calling provider</h2><p className="muted">{canManage ? 'Choose the service that makes this workspace’s calls.' : 'Only owners and admins can change these settings.'}</p></div>
-        <fieldset className="plain-fieldset" disabled={!canManage}>
-        <div className="provider-grid">
-          {PROVIDERS.map(p => (
-            <label key={p.value} className={`provider ${provider === p.value ? 'selected' : ''}`}>
-              <input type="radio" name="provider" checked={provider === p.value} onChange={() => setProvider(p.value)} />
-              <span className="provider-check"><Icon name="check" size={13} /></span>
-              <b>{p.title}</b>
-              <span className="muted small">{p.text}</span>
-            </label>
-          ))}
-        </div>
-
-        <Field label="Calling number" hint="The number candidates see when you call">
-          <input value={phoneNumber} onChange={event => setPhoneNumber(event.target.value)} placeholder="+91 80 3170 7356" />
-        </Field>
-
-        <div className="checks">
-          <label className="check"><input type="checkbox" checked={plivoReady} onChange={event => setPlivoReady(event.target.checked)} /> Plivo account is connected</label>
-          <label className="check"><input type="checkbox" checked={sarvamReady} onChange={event => setSarvamReady(event.target.checked)} /> Sarvam account is connected</label>
-        </div>
-
-        </fieldset>
-        <div className="note"><Icon name="lock" size={15} />Secret API keys are kept on the server and are never shown or stored in this browser.</div>
-        {canManage && <div className="form-actions"><Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</Button></div>}
+      <form className="card settings-section" onSubmit={saveNumber}>
+        <div className="settings-label"><h2>Calling number</h2><p className="muted">{canManage ? 'The number people see when your campaigns call them. You can change it any time.' : 'Only owners and admins can change the calling number.'}</p></div>
+        {!calling ? <div className="loading-block">Loading…</div> : numbers.length ? (
+          <fieldset className="plain-fieldset" disabled={!canManage}>
+            <div className="provider-grid">
+              {numbers.map(n => {
+                const usable = n.provider === calling.call_provider
+                return (
+                  <label key={n.id} className={`provider ${chosen === n.id ? 'selected' : ''} ${usable ? '' : 'provider-muted'}`}>
+                    <input type="radio" name="caller-number" checked={chosen === n.id} onChange={() => setChosen(n.id)} />
+                    <span className="provider-check"><Icon name="check" size={13} /></span>
+                    <b>{n.number}</b>
+                    <span className="muted small">{n.label || SERVICE_NAMES[n.provider]}{usable ? '' : ` · not used by your current calling service`}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <div className="note"><Icon name="phone" size={15} />No calling number yet. Please contact SymphoKural support to get one.</div>
+        )}
+        {calling && <div className="note"><Icon name="lock" size={15} />Calls are placed through {SERVICE_NAMES[calling.call_provider] || calling.call_provider}. Need another number? Contact SymphoKural support.</div>}
+        {canManage && numbers.length > 0 && <div className="form-actions"><Button variant="primary" type="submit" disabled={saving || !chosen || chosen === calling?.caller_number_id}>{saving ? 'Saving…' : 'Use this number'}</Button></div>}
       </form>
     </div>
   )

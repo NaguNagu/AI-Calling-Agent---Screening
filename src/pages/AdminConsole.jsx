@@ -5,6 +5,7 @@ import { Avatar, Badge, Brand, Button, Drawer, EmptyState, Field, IconButton, Mo
 import { supabase } from '../lib/supabase'
 import { displayName, formatDate, formatDateTime, formatMinutes } from '../lib/format'
 import { PRODUCT_NAME } from '../lib/brand'
+import AdminCalling, { CompanyCalling } from './AdminCalling'
 
 export const PLANS = [
   { value: 'trial', label: 'Trial' },
@@ -167,6 +168,8 @@ function CompanyDrawer({ company, onClose, onChanged, onInviteOwner, notify }) {
           </div>
         </form>
 
+        <CompanyCalling company={company} notify={notify} />
+
         <form className="drawer-section" onSubmit={save}>
           <h3>Company details</h3>
           <Field label="Company name"><input value={edit.name} onChange={e => setEdit(v => ({ ...v, name: e.target.value }))} maxLength={80} /></Field>
@@ -227,6 +230,7 @@ export default function AdminConsole({ user, workspaces, onOpenWorkspace, notify
         <Button variant="primary" icon="plus" className="full sidebar-cta" onClick={() => { setMenuOpen(false); setCreating(true) }}>Add company</Button>
         <nav className="nav" aria-label="Console">
           <button className={`nav-item ${page === 'Companies' ? 'active' : ''}`} onClick={() => go('Companies')}><Icon name="building" size={18} />Companies</button>
+          <button className={`nav-item ${page === 'Calling' ? 'active' : ''}`} onClick={() => go('Calling')}><Icon name="phone" size={18} />Calling</button>
           <button className={`nav-item ${page === 'Account' ? 'active' : ''}`} onClick={() => go('Account')}><Icon name="settings" size={18} />Account</button>
         </nav>
         {workspaces.length > 0 && (
@@ -252,7 +256,7 @@ export default function AdminConsole({ user, workspaces, onOpenWorkspace, notify
           <Avatar name={displayName(user)} size="sm" />
         </header>
 
-        {page === 'Account' ? (
+        {page === 'Calling' ? <AdminCalling companies={list} notify={notify} /> : page === 'Account' ? (
           <div className="page page-narrow">
             <div className="page-head"><div><h1>Account</h1><p className="muted">Your {PRODUCT_NAME} platform admin login.</p></div></div>
             <div className="card settings-section">

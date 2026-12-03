@@ -7,7 +7,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 const SARVAM_API_KEY = process.env.SARVAM_API_KEY
 const DEFAULT_LANGUAGE = 'English'
-const languageCodes = { English: 'en-IN', Tamil: 'ta-IN', Hindi: 'hi-IN' }
+const languageCodes = { English: 'en-IN', Hindi: 'hi-IN', Tamil: 'ta-IN', Telugu: 'te-IN', Kannada: 'kn-IN', Malayalam: 'ml-IN', Marathi: 'mr-IN', Gujarati: 'gu-IN', Bengali: 'bn-IN', Punjabi: 'pa-IN', Odia: 'od-IN', Assamese: 'as-IN' }
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SARVAM_API_KEY) {
   console.warn('Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or SARVAM_API_KEY. The bridge will start but calls cannot be processed.')
