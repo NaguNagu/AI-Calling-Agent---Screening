@@ -214,32 +214,55 @@ export default function AdminCalling({ companies, notify }) {
   )
 }
 
-// In a company's drawer: which service places its calls, and its numbers.
-export function CompanyCalling({ company, notify }) {
+// In a company's drawer: which service places its calls, and the company's own numbers.
+// Every number belongs to one company only, so no two companies ever call from the same number.
+export function CompanyCalling({ company, notify, onChanged }) {
   const [state, setState] = useState(null)
   const [numbers, setNumbers] = useState([])
-  const [busy, setBusy] = useState(false)
+  const [spare, setSpare] = useState([])
+  const [form, setForm] = useState({ number: '', connection: '', label: '' })
+  const [spareId, setSpareId] = useState('')
+  const [busy, setBusy] = useState('')
   const load = useCallback(async () => {
-    const [calling, nums] = await Promise.all([
+    const [calling, all] = await Promise.all([
       supabase.rpc('admin_company_calling', { ws: company.id }),
-      supabase.from('phone_numbers').select('id, number, provider, label').eq('workspace_id', company.id).order('created_at'),
+      supabase.from('phone_numbers').select('id, number, provider, label, workspace_id').or(`workspace_id.eq.${company.id},workspace_id.is.null`).order('created_at'),
     ])
-    setState(calling.data?.[0] || { call_provider: 'sarvam' })
-    setNumbers(nums.data || [])
+    setState(calling.data?.[0] || { call_provider: 'sarvam', caller_number_id: null })
+    setNumbers((all.data || []).filter(n => n.workspace_id === company.id))
+    setSpare((all.data || []).filter(n => !n.workspace_id))
   }, [company.id])
   useEffect(() => { load() }, [load])
+  const set = (key) => (event) => setForm(current => ({ ...current, [key]: event.target.value }))
 
-  const change = async (provider) => {
-    if (provider === state?.call_provider) return
-    setBusy(true)
-    const { error } = await supabase.rpc('admin_set_call_provider', { ws: company.id, provider })
-    setBusy(false)
-    notify(error ? { tone: 'danger', text: error.message } : { text: `${company.name} now calls through ${providerTitle(provider)}.` })
+  const run = async (key, action, success) => {
+    setBusy(key)
+    const { error } = await action()
+    setBusy('')
+    if (error) { notify({ tone: 'danger', text: error.code === '23505' ? 'That number is already used by another company. Each number can belong to one company only.' : error.message }); return false }
+    notify({ text: success })
     load()
+    onChanged?.()
+    return true
+  }
+  const changeProvider = (provider) => provider !== state?.call_provider && run('provider', () => supabase.rpc('admin_set_call_provider', { ws: company.id, provider }), `${company.name} now calls through ${providerTitle(provider)}.`)
+  const choose = (row) => run('choose', () => supabase.rpc('admin_set_caller_number', { ws: company.id, number_id: row.id }), `${company.name} now calls from ${row.number}.`)
+  const unassign = (row) => window.confirm(`Take ${row.number} away from ${company.name}? It goes back to your spare numbers.`) && run('remove', () => supabase.from('phone_numbers').update({ workspace_id: null }).eq('id', row.id), `${row.number} was taken away from ${company.name}.`)
+  const giveSpare = async () => {
+    const row = spare.find(n => n.id === spareId)
+    if (row && await run('spare', () => supabase.from('phone_numbers').update({ workspace_id: company.id }).eq('id', row.id), `${row.number} now belongs to ${company.name}.`)) setSpareId('')
+  }
+  const addNumber = async (event) => {
+    event.preventDefault()
+    const digits = form.number.replace(/[^0-9+]/g, '')
+    const number = digits.startsWith('+') ? digits : digits.length === 10 ? `+91${digits}` : `+${digits}`
+    if (!/^\+[1-9][0-9]{7,14}$/.test(number)) { notify({ tone: 'danger', text: 'Please enter the number with its country code, e.g. +91 80 1234 5678.' }); return }
+    if (state.call_provider === 'sarvam' && !form.connection.trim()) { notify({ tone: 'danger', text: 'Sarvam numbers need their connection ID from the Sarvam dashboard.' }); return }
+    const ok = await run('add', () => supabase.from('phone_numbers').insert({ number, provider: state.call_provider, sarvam_connection_id: state.call_provider === 'sarvam' ? form.connection.trim() : null, label: form.label.trim() || null, workspace_id: company.id }), `${number} was added for ${company.name}.`)
+    if (ok) setForm({ number: '', connection: '', label: '' })
   }
   if (!state) return null
-  const matching = numbers.filter(n => n.provider === state.call_provider)
-  const chosen = numbers.find(n => n.id === state.caller_number_id)
+  const usableSpare = spare.filter(n => n.provider === state.call_provider)
 
   return (
     <section className="drawer-section">
@@ -247,18 +270,47 @@ export function CompanyCalling({ company, notify }) {
       <div className="provider-grid provider-grid-compact">
         {CALL_PROVIDERS.map(p => (
           <label key={p.value} className={`provider ${state.call_provider === p.value ? 'selected' : ''}`}>
-            <input type="radio" name={`provider-${company.id}`} checked={state.call_provider === p.value} onChange={() => change(p.value)} disabled={busy} />
+            <input type="radio" name={`provider-${company.id}`} checked={state.call_provider === p.value} onChange={() => changeProvider(p.value)} disabled={busy === 'provider'} />
             <span className="provider-check"><Icon name="check" size={13} /></span>
             <b>{p.title}</b>
             <span className="muted small">{p.text}</span>
           </label>
         ))}
       </div>
-      <p className="small">
-        {numbers.length ? <>Numbers: {numbers.map(n => n.number).join(', ')}. Calling from <b>{chosen ? chosen.number : 'none chosen'}</b>.</> : <span className="muted">No numbers given to this company yet. Add one under Calling → Phone numbers.</span>}
-      </p>
-      {numbers.length > 0 && !matching.length && <p className="small text-warning"><Icon name="alert" size={14} /> None of its numbers are {providerTitle(state.call_provider)} numbers{state.call_provider === 'plivo' ? ', so the shared Plivo number is used' : ', so its calls will fail until it gets one'}.</p>}
-      {state.call_provider === 'sarvam' && chosen && chosen.provider !== 'sarvam' && <p className="small text-warning"><Icon name="alert" size={14} /> Its chosen number is a Plivo number. Ask them to pick a Sarvam number in Settings.</p>}
+
+      <div className="company-numbers">
+        <div className="company-numbers-head"><b>Phone numbers for {company.name}</b><small className="muted">Only this company can use them</small></div>
+        {numbers.length ? numbers.map(n => {
+          const current = state.caller_number_id === n.id
+          const usable = n.provider === state.call_provider
+          return (
+            <div key={n.id} className={`company-number ${current ? 'current' : ''}`}>
+              <Icon name="phone" size={16} />
+              <div className="company-number-text">
+                <b>{n.number}</b>
+                <small>{providerTitle(n.provider)}{n.label ? ` · ${n.label}` : ''}{usable ? '' : ' · not used by its current service'}</small>
+              </div>
+              {current ? <Badge tone="success">Calls from this</Badge> : <Button size="sm" variant="ghost" disabled={!!busy || !usable} onClick={() => choose(n)}>Use for calls</Button>}
+              <IconButton icon="trash" label={`Take ${n.number} away`} disabled={!!busy} onClick={() => unassign(n)} />
+            </div>
+          )
+        }) : <p className="small text-warning"><Icon name="alert" size={14} /> No number yet, so this company can’t make calls. Add one below.</p>}
+      </div>
+
+      <form className="company-number-form" onSubmit={addNumber}>
+        <b className="small">Add a new {providerTitle(state.call_provider)} number for {company.name}</b>
+        <Field label="Phone number"><input value={form.number} onChange={set('number')} placeholder="+91 80 1234 5678" /></Field>
+        {state.call_provider === 'sarvam' && <Field label="Sarvam connection ID" hint="Shown with the number in Sarvam"><input value={form.connection} onChange={set('connection')} /></Field>}
+        <Field label="Label" hint="Optional"><input value={form.label} onChange={set('label')} placeholder="e.g. Main line" /></Field>
+        <div className="form-actions"><Button size="sm" variant="primary" type="submit" icon="plus" disabled={busy === 'add' || !form.number.trim()}>{busy === 'add' ? 'Adding…' : 'Add number'}</Button></div>
+      </form>
+
+      {usableSpare.length > 0 && (
+        <div className="name-row">
+          <Field label="Or give one of your spare numbers"><select value={spareId} onChange={e => setSpareId(e.target.value)}><option value="">Choose a number</option>{usableSpare.map(n => <option key={n.id} value={n.id}>{n.number}{n.label ? ` · ${n.label}` : ''}</option>)}</select></Field>
+          <Button type="button" onClick={giveSpare} disabled={!spareId || busy === 'spare'}>Give</Button>
+        </div>
+      )}
     </section>
   )
 }

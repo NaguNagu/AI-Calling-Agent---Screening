@@ -85,7 +85,7 @@ export default function Settings({ user, workspace, notify, onSignOut, onWorkspa
       </form>
 
       <form className="card settings-section" onSubmit={saveNumber}>
-        <div className="settings-label"><h2>Calling number</h2><p className="muted">{canManage ? 'The number people see when your campaigns call them. You can change it any time.' : 'Only owners and admins can change the calling number.'}</p></div>
+        <div className="settings-label"><h2>Calling number</h2><p className="muted">{canManage ? 'Your company’s own number, included in your SymphoKural plan. It’s the number people see when your campaigns call them. If you have more than one, you can switch any time.' : 'Only owners and admins can change the calling number.'}</p></div>
         {!calling ? <div className="loading-block">Loading…</div> : numbers.length ? (
           <fieldset className="plain-fieldset" disabled={!canManage}>
             <div className="provider-grid">
@@ -103,9 +103,9 @@ export default function Settings({ user, workspace, notify, onSignOut, onWorkspa
             </div>
           </fieldset>
         ) : (
-          <div className="note"><Icon name="phone" size={15} />No calling number yet. Please contact SymphoKural support to get one.</div>
+          <div className="note"><Icon name="phone" size={15} />Your company’s calling number is being set up by SymphoKural. It will appear here, and your campaigns can start calling once it does.</div>
         )}
-        {calling && <div className="note"><Icon name="lock" size={15} />Calls are placed through {SERVICE_NAMES[calling.call_provider] || calling.call_provider}. Need another number? Contact SymphoKural support.</div>}
+        {calling && <div className="note"><Icon name="lock" size={15} />Only your company uses {numbers.length === 1 ? 'this number' : 'these numbers'}. Calls are placed through {SERVICE_NAMES[calling.call_provider] || calling.call_provider}. Need another number? Contact SymphoKural support.</div>}
         {canManage && numbers.length > 0 && <div className="form-actions"><Button variant="primary" type="submit" disabled={saving || !chosen || chosen === calling?.caller_number_id}>{saving ? 'Saving…' : 'Use this number'}</Button></div>}
       </form>
     </div>

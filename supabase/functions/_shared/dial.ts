@@ -89,11 +89,14 @@ export async function dialContact(contact: Contact): Promise<DialResult> {
     return { ok: true, callId, provider }
   }
 
-  // Plivo: dials from the company's own Plivo number when it has one, else the shared number.
+  // Plivo: always dials from the company's own Plivo number. Companies never share a number.
   const authId = Deno.env.get('PLIVO_AUTH_ID')
   const authToken = Deno.env.get('PLIVO_AUTH_TOKEN')
-  const fromNumber = callerNumber?.provider === 'plivo' ? callerNumber.number : Deno.env.get('PLIVO_FROM_NUMBER')
-  if (!authId || !authToken || !fromNumber) return { ok: false, error: 'Plivo calling is not configured', status: 500 }
+  if (!authId || !authToken) return { ok: false, error: 'Plivo calling is not configured', status: 500 }
+  if (!callerNumber || callerNumber.provider !== 'plivo') {
+    return { ok: false, error: 'Your company has no Plivo calling number yet. Please choose one in Settings, or contact SymphoKural support.', status: 409 }
+  }
+  const fromNumber = callerNumber.number
   const callId = await createCall()
   if (!callId) return { ok: false, error: 'Could not create the call tracking record', status: 500 }
   const answerUrl = `${supabaseUrl}/functions/v1/plivo-answer?${new URLSearchParams({ call_id: callId, candidate_id: contact.id })}`

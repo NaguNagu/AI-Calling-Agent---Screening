@@ -141,6 +141,8 @@ function CompanyDrawer({ company, onClose, onChanged, onInviteOwner, notify }) {
           <div><dt>Activity</dt><dd>{company.campaigns} campaigns · {company.calls} calls</dd></div>
         </dl>
 
+        <CompanyCalling company={company} notify={notify} onChanged={onChanged} />
+
         <form className="drawer-section" onSubmit={addCredits}>
           <h3>Calling credits</h3>
           <div className="split-even">
@@ -167,8 +169,6 @@ function CompanyDrawer({ company, onClose, onChanged, onInviteOwner, notify }) {
             <Button type="submit" icon="link" disabled={busy === 'invite' || !ownerEmail.trim()}>{busy === 'invite' ? 'Creating…' : 'Get invite link'}</Button>
           </div>
         </form>
-
-        <CompanyCalling company={company} notify={notify} />
 
         <form className="drawer-section" onSubmit={save}>
           <h3>Company details</h3>
@@ -197,6 +197,7 @@ function CompanyDrawer({ company, onClose, onChanged, onInviteOwner, notify }) {
 export default function AdminConsole({ user, workspaces, onOpenWorkspace, notify, onSignOut }) {
   const [page, setPage] = useState('Companies')
   const [companies, setCompanies] = useState(null)
+  const [numbers, setNumbers] = useState([])
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -209,6 +210,8 @@ export default function AdminConsole({ user, workspaces, onOpenWorkspace, notify
     if (loadError) { setError(loadError.message); return }
     setError('')
     setCompanies(data || [])
+    const { data: numberRows } = await supabase.from('phone_numbers').select('number, workspace_id').not('workspace_id', 'is', null).order('created_at')
+    setNumbers(numberRows || [])
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -295,13 +298,14 @@ export default function AdminConsole({ user, workspaces, onOpenWorkspace, notify
                   {!companies ? <div className="loading-block">Loading…</div> : rows.length ? (
                     <div className="table-scroll">
                       <table className="table">
-                        <thead><tr><th>Company</th><th>Owner</th><th>Plan</th><th>Minutes left</th><th>Activity</th><th>Joined</th><th className="right"></th></tr></thead>
+                        <thead><tr><th>Company</th><th>Owner</th><th>Plan</th><th>Phone number</th><th>Minutes left</th><th>Activity</th><th>Joined</th><th className="right"></th></tr></thead>
                         <tbody>
                           {rows.map(c => (
                             <tr key={c.id} className="row-link" onClick={() => setSelectedId(c.id)}>
                               <td><div className="person"><span className="workspace-icon"><Icon name="building" size={15} /></span><div><b>{c.name}</b>{c.status === 'suspended' ? <small className="text-danger">Suspended</small> : <small>Active</small>}</div></div></td>
                               <td>{c.owner_email || (c.pending_owner_email ? <span className="muted">Invited: {c.pending_owner_email}</span> : <Badge tone="warning">No owner</Badge>)}</td>
                               <td><Badge tone={c.plan === 'trial' ? 'neutral' : 'info'} dot={false}>{planLabel(c.plan)}</Badge></td>
+                              <td className="nowrap number-col">{(() => { const own = numbers.filter(n => n.workspace_id === c.id); return own.length ? <><b>{own[0].number}</b>{own.length > 1 && <small className="block muted">+{own.length - 1} more</small>}</> : <Badge tone="warning">No number</Badge> })()}</td>
                               <td className="nowrap"><b className={Number(c.balance) <= 0 ? 'text-danger' : Number(c.balance) < 10 ? 'text-warning' : ''}>{formatMinutes(c.balance)}</b><small className="block muted">{formatMinutes(c.used)} of {formatMinutes(c.credits)} used</small></td>
                               <td className="nowrap">{c.campaigns} campaigns<small className="block muted">{c.calls} calls{c.last_call_at ? ` · last ${formatDate(c.last_call_at)}` : ''}</small></td>
                               <td className="nowrap">{formatDate(c.created_at)}</td>
