@@ -1,17 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { Button, Field, IconButton, Modal, StatusBadge } from './ui'
 import { supabase } from '../lib/supabase'
+import { PURPOSES } from '../lib/purposes'
 
-// These four are always asked by the voice agent (see bridge/server.js).
-const STANDARD_QUESTIONS = [
-  'What date and time suits you for an interview?',
-  'Would you prefer a face-to-face or virtual interview?',
-  'What is your last working day or notice period?',
-  'What is the main reason for looking for a job change?',
-]
-
-const empty = { name: '', job_location: '', company_name: '', company_disclosure: 'if_asked', primary_language: 'English', caller_name: 'Anitha', jd_text: '' }
+const empty = { name: '', purpose: 'other', company_name: '', company_disclosure: 'if_asked', primary_language: 'English', caller_name: 'Anitha', call_opening: '', jd_text: '' }
 
 function parseCsv(text) {
   const lines = String(text).split(/\r?\n/).map(line => line.trim()).filter(Boolean)
@@ -26,10 +19,11 @@ function parseCsv(text) {
   return { rows }
 }
 
-export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, notify }) {
+export default function CampaignForm({ workspaceId, campaign, draft, onClose, onSaved, notify }) {
   const editing = Boolean(campaign?.id)
-  const [form, setForm] = useState(empty)
-  const [questions, setQuestions] = useState('')
+  // A draft comes from "Create with AI": it fills the form, and nothing is saved until the person clicks Create.
+  const [form, setForm] = useState(() => draft ? { ...empty, name: draft.name || '', purpose: draft.purpose || 'other', company_name: draft.company_name || '', call_opening: draft.call_opening || '', jd_text: draft.details || '' } : empty)
+  const [questions, setQuestions] = useState(() => draft?.questions?.length ? draft.questions : [''])
   const [contacts, setContacts] = useState([])
   const [newName, setNewName] = useState('')
   const [newPhone, setNewPhone] = useState('')
@@ -47,7 +41,7 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
     ]).then(([c, q, k]) => {
       if (c.error) { notify({ tone: 'danger', text: `Couldn’t open the campaign: ${c.error.message}` }); onClose(); return }
       setForm({ ...empty, ...Object.fromEntries(Object.keys(empty).map(key => [key, c.data[key] ?? empty[key]])) })
-      setQuestions((q.data || []).map(row => row.question_text).join('\n'))
+      setQuestions(q.data?.length ? q.data.map(row => row.question_text) : [''])
       setContacts(k.data || [])
       setLoading(false)
     })
@@ -80,8 +74,9 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
   const save = async (event) => {
     event.preventDefault()
     if (!form.name.trim()) return
+    if (!cleanQuestions.length) { notify({ tone: 'danger', text: 'Add at least one question for the agent to ask.' }); return }
     setSaving(true)
-    const payload = { ...form, name: form.name.trim(), job_location: form.job_location.trim() || null, company_name: form.company_name.trim() || null, caller_name: form.caller_name.trim() || 'Anitha', jd_text: form.jd_text.trim() || null }
+    const payload = { ...form, name: form.name.trim(), company_name: form.company_name.trim() || null, caller_name: form.caller_name.trim() || 'Anitha', call_opening: form.call_opening.trim() || null, jd_text: form.jd_text.trim() || null }
     const { data, error } = editing
       ? await supabase.from('campaigns').update(payload).eq('id', campaign.id).select('id, name').single()
       : await supabase.from('campaigns').insert({ ...payload, workspace_id: workspaceId, status: 'created' }).select('id, name').single()
@@ -95,7 +90,7 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
     for (const c of contacts.filter(c => c.removed && c.id)) { const r = await supabase.from('candidates').delete().eq('id', c.id); if (r.error) problems.push(r.error.message) }
     for (const c of contacts.filter(c => c.changed && !c.removed && c.id)) { const r = await supabase.from('candidates').update({ full_name: c.full_name, mobile_number: c.mobile_number }).eq('id', c.id); if (r.error) problems.push(r.error.message) }
 
-    const questionRows = questions.split('\n').map(q => q.trim()).filter(Boolean).map((question_text, sort_order) => ({ campaign_id: data.id, question_text, sort_order, required: false }))
+    const questionRows = cleanQuestions.map((question_text, sort_order) => ({ campaign_id: data.id, question_text, sort_order, required: false }))
     if (editing) await supabase.from('screening_questions').delete().eq('campaign_id', data.id)
     if (questionRows.length) { const r = await supabase.from('screening_questions').insert(questionRows); if (r.error) problems.push(r.error.message) }
 
@@ -105,21 +100,42 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
       : { text: editing ? `“${data.name}” was updated.` : `“${data.name}” is ready. Start calling from the Campaigns page.` })
   }
 
+  const cleanQuestions = questions.map(q => q.trim()).filter(Boolean)
+  const setQuestion = (index, value) => setQuestions(current => current.map((q, i) => i === index ? value : q))
+  const questionBox = useRef([])
+  const focusNew = useRef(false)
+  const addQuestion = () => { focusNew.current = true; setQuestions(current => [...current, '']) }
+  useEffect(() => {
+    if (!focusNew.current) return
+    focusNew.current = false
+    questionBox.current[questions.length - 1]?.focus()
+  }, [questions.length])
+  const removeQuestion = (index) => setQuestions(current => current.length === 1 ? [''] : current.filter((_, i) => i !== index))
+  const moveQuestion = (index, by) => setQuestions(current => {
+    const next = [...current]; const target = index + by
+    if (target < 0 || target >= next.length) return current
+    ;[next[index], next[target]] = [next[target], next[index]]
+    return next
+  })
+
   const visibleContacts = contacts.map((c, index) => ({ ...c, index })).filter(c => !c.removed)
 
   return (
     <Modal size="lg" kicker={editing ? 'Edit campaign' : 'New campaign'} title={editing ? form.name || 'Edit campaign' : 'Create a campaign'}
-      description="Set up the job, what the agent should ask, and who to call." onClose={onClose}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="campaign-form" disabled={saving || loading || !form.name.trim()}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create campaign'}</Button></>}>
+      description={draft ? 'AI wrote this draft. Check it, change anything you like, then create the campaign.' : 'Say what the calls are for, what the agent should ask, and who to call.'} onClose={onClose}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="campaign-form" disabled={saving || loading || !form.name.trim() || !cleanQuestions.length}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create campaign'}</Button></>}>
       {loading ? <div className="loading-block">Loading campaign…</div> : (
         <form id="campaign-form" className="form" onSubmit={save}>
+          {draft && <div className="ai-draft-note"><Icon name="sparkle" size={16} />Drafted by AI. Please read it through: you know your business best.</div>}
           <section className="form-section">
-            <div className="form-section-head"><span className="step">1</span><div><h3>Job details</h3><p className="muted small">What this campaign is hiring for.</p></div></div>
+            <div className="form-section-head"><span className="step">1</span><div><h3>What is this campaign for?</h3><p className="muted small">The reason for the calls, in your words.</p></div></div>
             <div className="grid-2">
-              <Field label="Job title / campaign name" hint="Required"><input value={form.name} onChange={set('name')} placeholder="e.g. Senior Sales Executive" required autoFocus /></Field>
-              <Field label="Job location"><input value={form.job_location} onChange={set('job_location')} placeholder="e.g. Chennai" /></Field>
-              <Field label="Company name"><input value={form.company_name} onChange={set('company_name')} placeholder="Your company or client" /></Field>
-              <Field label="Tell candidates the company name?">
+              <Field label="Campaign name" hint="Required"><input value={form.name} onChange={set('name')} placeholder="e.g. Scooter enquiry follow-up" maxLength={80} required autoFocus={!draft} /></Field>
+              <Field label="Type of call">
+                <select value={form.purpose} onChange={set('purpose')}>{PURPOSES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
+              </Field>
+              <Field label="Your business name"><input value={form.company_name} onChange={set('company_name')} placeholder="e.g. Sri Lakshmi Motors" /></Field>
+              <Field label="Tell people the business name?">
                 <select value={form.company_disclosure} onChange={set('company_disclosure')}>
                   <option value="if_asked">Only if they ask</option>
                   <option value="always">Always</option>
@@ -127,7 +143,7 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
                 </select>
               </Field>
             </div>
-            <Field label="Job description" hint="Optional"><textarea rows="3" value={form.jd_text} onChange={set('jd_text')} placeholder="Paste the job requirement here." /></Field>
+            <Field label="About this campaign" hint="Optional · background the agent can use if asked"><textarea rows="3" value={form.jd_text} onChange={set('jd_text')} placeholder="e.g. what you offer, the product or service, timings, location." /></Field>
           </section>
 
           <section className="form-section">
@@ -138,11 +154,23 @@ export default function CampaignForm({ workspaceId, campaign, onClose, onSaved, 
               </Field>
               <Field label="Caller name" hint="The name the agent uses"><input value={form.caller_name} onChange={set('caller_name')} placeholder="Anitha" /></Field>
             </div>
-            <div className="standard-qs">
-              <b>Always asked</b>
-              <ol>{STANDARD_QUESTIONS.map(q => <li key={q}>{q}</li>)}</ol>
+            <Field label="Opening line" hint="Optional · said after the person picks up"><textarea rows="2" value={form.call_opening} onChange={set('call_opening')} placeholder="e.g. I’m calling because you enquired about a scooter on our website. I have a few quick questions." /></Field>
+            <div className="field">
+              <span className="field-label">Questions<small>Asked in this order · at least one</small></span>
+              <div className="question-list">
+                {questions.map((q, i) => (
+                  <div className="question-row" key={i}>
+                    <span className="question-num">{i + 1}</span>
+                    <input ref={el => { questionBox.current[i] = el }} value={q} onChange={e => setQuestion(i, e.target.value)} placeholder={i === 0 ? 'e.g. Which model are you most interested in?' : 'Type a question'} aria-label={`Question ${i + 1}`}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim() && i === questions.length - 1) addQuestion() } }} />
+                    <IconButton icon="arrowUp" label="Move up" type="button" onClick={() => moveQuestion(i, -1)} disabled={i === 0} />
+                    <IconButton icon="arrowDown" label="Move down" type="button" onClick={() => moveQuestion(i, 1)} disabled={i === questions.length - 1} />
+                    <IconButton icon="trash" label="Remove question" type="button" onClick={() => removeQuestion(i)} />
+                  </div>
+                ))}
+              </div>
+              <Button type="button" icon="plus" size="sm" onClick={addQuestion} className="add-question">Add question</Button>
             </div>
-            <Field label="Your extra questions" hint="One question per line"><textarea rows="4" value={questions} onChange={e => setQuestions(e.target.value)} placeholder={'How many years of sales experience do you have?\nWhat is your current salary?'} /></Field>
           </section>
 
           <section className="form-section">

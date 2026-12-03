@@ -2,6 +2,7 @@ import Icon from '../components/Icon'
 import { PRODUCT_NAME } from '../lib/brand'
 import { Avatar, Badge, Button, EmptyState, Progress, StatusBadge } from '../components/ui'
 import { SCREENED, campaignState, displayName, formatDateTime, formatDuration, formatMinutes, greeting, isThisMonth, latestCall, needsReview, todayLabel } from '../lib/format'
+import { purposeLabel } from '../lib/purposes'
 
 function Stat({ icon, tone, label, value, detail, onClick }) {
   const Tag = onClick ? 'button' : 'div'
@@ -26,7 +27,7 @@ export function CampaignCard({ campaign, contacts, minutes, onOpen }) {
         <span className="lang-chip"><Icon name="globe" size={13} />{campaign.primary_language || 'English'}</span>
       </div>
       <h3>{campaign.name}</h3>
-      <p className="muted small"><Icon name="pin" size={13} />{campaign.job_location || 'Location not set'}</p>
+      <p className="muted small"><Icon name="megaphone" size={13} />{purposeLabel(campaign.purpose)}</p>
       <div className="campaign-card-stats">
         <div><b>{contacts.length}</b><span>Contacts</span></div>
         <div><b>{screened}</b><span>Screened</span></div>
@@ -59,7 +60,7 @@ export default function Overview({ user, data, go, actions }) {
         <div>
           <div className="kicker">{todayLabel()}</div>
           <h1>{greeting()}, {displayName(user).split(' ')[0]}</h1>
-          <p className="muted">Here’s how your candidate screening is going.</p>
+          <p className="muted">Here’s how your calling campaigns are going.</p>
         </div>
         <div className="page-actions">
           <Button icon="users" onClick={actions.addContact}>Add contact</Button>
@@ -75,7 +76,7 @@ export default function Overview({ user, data, go, actions }) {
       </section>
 
       <div className="section-head">
-        <div><h2>Campaigns</h2><p className="muted">Your most recent screening campaigns.</p></div>
+        <div><h2>Campaigns</h2><p className="muted">Your most recent campaigns.</p></div>
         {campaigns.length > 0 && <Button variant="ghost" onClick={() => go('Campaigns')}>View all <Icon name="arrowRight" size={15} /></Button>}
       </div>
       {campaigns.length ? (
@@ -88,7 +89,7 @@ export default function Overview({ user, data, go, actions }) {
           ))}
         </section>
       ) : (
-        <div className="card"><EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create your first campaign</Button>}>Create a campaign with your job details and questions, add contacts, and {PRODUCT_NAME} will call them for you.</EmptyState></div>
+        <div className="card"><EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create your first campaign</Button>}>Create a campaign with AI or by yourself, add contacts, and {PRODUCT_NAME} will call them for you.</EmptyState></div>
       )}
 
       <section className="split">

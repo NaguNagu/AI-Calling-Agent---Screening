@@ -78,14 +78,17 @@ async function speak(text, language) {
   return wavToMuLaw(body.audios[0]).toString('base64')
 }
 
+// The agent asks only the campaign's own questions, in order. Older job-screening campaigns
+// carry the four standard interview questions explicitly; their answers also fill these fields.
+const STANDARD_FIELDS = {
+  'What date and time would be convenient for you for an interview?': 'interview_availability',
+  'Would you prefer a face-to-face interview or a virtual interview?': 'interview_type',
+  'What is your last working day, or your notice period?': 'last_working_day',
+  'What is the main reason you are looking for a job change?': 'reason_for_job_change',
+}
+
 function questionSet(questions) {
-  const required = [
-    { id: null, question_text: 'What date and time would be convenient for you for an interview?', field: 'interview_availability' },
-    { id: null, question_text: 'Would you prefer a face-to-face interview or a virtual interview?', field: 'interview_type' },
-    { id: null, question_text: 'What is your last working day, or your notice period?', field: 'last_working_day' },
-    { id: null, question_text: 'What is the main reason you are looking for a job change?', field: 'reason_for_job_change' },
-  ]
-  return [...required, ...(questions || []).map((question) => ({ ...question, field: null }))]
+  return (questions || []).filter((question) => question?.question_text).map((question) => ({ ...question, field: STANDARD_FIELDS[question.question_text] || null }))
 }
 
 const translations = {
@@ -95,7 +98,7 @@ const translations = {
     'Would you prefer a face-to-face interview or a virtual interview?': 'நேருக்கு நேர் நேர்காணலையா அல்லது ஆன்லைன் நேர்காணலையா விரும்புகிறீர்கள்?',
     'What is your last working day, or your notice period?': 'உங்கள் கடைசி பணிநாள் அல்லது நோட்டீஸ் காலம் என்ன?',
     'What is the main reason you are looking for a job change?': 'வேலை மாற்றத்தை எதிர்பார்ப்பதற்கான முக்கிய காரணம் என்ன?',
-    goodbye: 'உங்கள் நேரத்திற்கு நன்றி. எங்கள் ஆட்சேர்ப்பு குழு உங்கள் பதில்களை பரிசீலித்து உங்களை தொடர்பு கொள்ளும். நன்றி.',
+    goodbye: 'உங்கள் நேரத்திற்கு நன்றி. எங்கள் குழு உங்கள் பதில்களைப் பார்த்து தேவைப்பட்டால் உங்களைத் தொடர்பு கொள்ளும். நன்றி.',
   },
   Hindi: {
     'Thank you.': 'धन्यवाद।',
@@ -103,7 +106,7 @@ const translations = {
     'Would you prefer a face-to-face interview or a virtual interview?': 'आप आमने-सामने इंटरव्यू पसंद करेंगे या ऑनलाइन इंटरव्यू?',
     'What is your last working day, or your notice period?': 'आपका आखिरी कार्य दिवस या नोटिस पीरियड क्या है?',
     'What is the main reason you are looking for a job change?': 'आप नौकरी बदलने के मुख्य कारण के बारे में बताइए।',
-    goodbye: 'आपके समय के लिए धन्यवाद। हमारी भर्ती टीम आपके जवाबों की समीक्षा करके आपसे संपर्क करेगी। धन्यवाद।',
+    goodbye: 'आपके समय के लिए धन्यवाद। हमारी टीम आपके जवाब देखकर ज़रूरत होने पर आपसे संपर्क करेगी। धन्यवाद।',
   },
 }
 
@@ -130,13 +133,22 @@ class ScreeningSession {
   }
 
   async start() {
+    const caller = this.metadata.callerName || 'SymphoKural'
+    const business = this.metadata.companyDisclosure === 'always' && this.metadata.companyName ? this.metadata.companyName : ''
+    const person = this.metadata.candidateName
     const intro = this.language === 'Tamil'
-      ? `வணக்கம், வேலை வாய்ப்பு தொடர்பான ஆரம்பத் தேர்வுக்காக ${this.metadata.callerName || 'SymphoKural'} சார்பில் அழைக்கிறோம். ${this.metadata.candidateName || 'உங்களிடம்'} பேசலாமா?`
+      ? `வணக்கம், நான் ${caller}${business ? `, ${business} இலிருந்து` : ''} அழைக்கிறேன். ${person || 'உங்களிடம்'} பேசலாமா?`
       : this.language === 'Hindi'
-        ? `नमस्ते, नौकरी की प्रारंभिक स्क्रीनिंग के लिए ${this.metadata.callerName || 'SymphoKural'} से कॉल कर रहे हैं। क्या मैं ${this.metadata.candidateName || 'आपसे'} बात कर सकता हूँ?`
-        : `Hello, this is ${this.metadata.callerName || 'SymphoKural'} calling for a job screening. May I speak with ${this.metadata.candidateName || 'you'}?`
-    // Only greet here. The first question is asked after the candidate replies.
+        ? `नमस्ते, मैं ${caller}${business ? `, ${business} से` : ''} बोल रहा हूँ। क्या मैं ${person || 'आपसे'} बात कर सकता हूँ?`
+        : `Hello, this is ${caller}${business ? ` from ${business}` : ''}. May I speak with ${person || 'you'}?`
+    // Only greet here. The opening line and first question follow once the person replies.
     await this.sendAudio(intro)
+  }
+
+  async finish() {
+    await this.saveResults()
+    await this.sendAudio(translations[this.language]?.goodbye || 'Thank you for your time. Our team will look at your answers and get back to you if needed. Goodbye.')
+    this.socket.close()
   }
 
   async handleTranscript(transcript) {
@@ -146,15 +158,15 @@ class ScreeningSession {
     try {
       if (!this.confirmed) {
         this.confirmed = true
+        if (this.metadata.callOpening) await this.sendAudio(this.metadata.callOpening)
+        if (!this.questions.length) { await this.finish(); return }
         await this.sendAudio(this.questions[0].question_text)
         return
       }
       this.answers.push({ question: this.questions[this.index], answer: text })
       this.index += 1
       if (this.index >= this.questions.length) {
-        await this.saveResults()
-        await this.sendAudio(translations[this.language]?.goodbye || 'Thank you for your time. Our recruitment team will review your responses and get back to you. Goodbye.')
-        this.socket.close()
+        await this.finish()
         return
       }
       await this.sendAudio('Thank you.')
@@ -175,7 +187,7 @@ class ScreeningSession {
     await db(`/candidates?id=eq.${encodeURIComponent(this.metadata.candidateId)}`, { method: 'PATCH', body: JSON.stringify({ ...fields, status: 'completed', preferred_language: this.language }) })
     const answerRows = this.answers.map((item) => ({ call_id: this.metadata.callId, question_id: item.question.id, question_text: item.question.question_text, answer_text: item.answer, answer_status: 'answered' }))
     if (answerRows.length) await db('/candidate_answers', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(answerRows) })
-    await db(`/calls?id=eq.${encodeURIComponent(this.metadata.callId)}`, { method: 'PATCH', body: JSON.stringify({ language: this.language, transcript: this.answers.map((item) => `${item.question.question_text}\n${item.answer}`).join('\n\n'), ai_summary: `Screening completed with ${this.answers.length} responses.` }) })
+    await db(`/calls?id=eq.${encodeURIComponent(this.metadata.callId)}`, { method: 'PATCH', body: JSON.stringify({ language: this.language, transcript: this.answers.map((item) => `${item.question.question_text}\n${item.answer}`).join('\n\n'), ai_summary: `Call completed with ${this.answers.length} answers.` }) })
   }
 }
 
@@ -191,8 +203,9 @@ wss.on('connection', (socket) => {
     if (event.event === 'start') {
       const metadata = parseHeaders(event.extra_headers)
       console.log('Call stream started', { callId: metadata.callId, candidateId: metadata.candidateId, language: metadata.language })
-      const candidate = await db(`/candidates?id=eq.${encodeURIComponent(metadata.candidateId)}&select=full_name`).catch(() => [])
+      const candidate = await db(`/candidates?id=eq.${encodeURIComponent(metadata.candidateId)}&select=full_name,campaigns(call_opening)`).catch(() => [])
       metadata.candidateName = candidate?.[0]?.full_name || 'you'
+      metadata.callOpening = candidate?.[0]?.campaigns?.call_opening || ''
       session = new ScreeningSession(socket, metadata)
       const query = new URLSearchParams({ language_code: languageCodes[session.language] || 'en-IN', model: 'saaras:v4', mode: 'transcribe', sample_rate: '8000', input_audio_codec: 'pcm_raw', high_vad_sensitivity: 'true', flush_signal: 'true' })
       sarvam = new WebSocket(`wss://api.sarvam.ai/speech-to-text/ws?${query}`, { headers: { 'Api-Subscription-Key': SARVAM_API_KEY } })

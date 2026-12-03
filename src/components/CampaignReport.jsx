@@ -1,6 +1,7 @@
 import { Avatar, Badge, Button, EmptyState, Modal, StatusBadge, DecisionBadge } from './ui'
 import Icon from './Icon'
 import { CALLABLE, SCREENED, campaignState, formatDateTime, formatDuration, latestCall } from '../lib/format'
+import { purposeLabel } from '../lib/purposes'
 
 export default function CampaignReport({ campaign, data, actions, onClose }) {
   const contacts = data.candidates.filter(c => c.campaign_id === campaign.id)
@@ -16,7 +17,7 @@ export default function CampaignReport({ campaign, data, actions, onClose }) {
 
   return (
     <Modal size="lg" kicker="Campaign" title={campaign.name} onClose={onClose}
-      description={<>{campaign.primary_language || 'English'} · {campaign.job_location || 'Location not set'} · <Badge tone={state.tone}>{state.label}</Badge></>}
+      description={<>{campaign.primary_language || 'English'} · {purposeLabel(campaign.purpose)} · <Badge tone={state.tone}>{state.label}</Badge></>}
       footer={<>
         <Button icon="edit" onClick={() => { onClose(); actions.editCampaign(campaign) }}>Edit campaign</Button>
         <Button variant="primary" icon="play" disabled={state.key === 'running' || !ready} onClick={() => actions.startCampaign(campaign)}>{state.key === 'running' ? 'Calling…' : ready ? `Call ${ready} contact${ready === 1 ? '' : 's'}` : 'Nobody left to call'}</Button>

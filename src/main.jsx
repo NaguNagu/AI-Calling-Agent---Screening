@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import Icon from './components/Icon'
 import { Avatar, Brand, Button, Field, Modal, RoleBadge, Toast, useConfirm } from './components/ui'
 import CampaignForm from './components/CampaignForm'
+import CampaignStart from './components/CampaignStart'
 import CampaignReport from './components/CampaignReport'
 import ContactDrawer from './components/ContactDrawer'
 import Overview from './pages/Overview'
@@ -42,7 +43,7 @@ function useWorkspaceData(workspaceId) {
   const reload = useCallback(async () => {
     if (!workspaceId) return
     const [campaigns, candidates, usage, credit] = await Promise.all([
-      supabase.from('campaigns').select('id, name, status, primary_language, job_location, company_name, caller_name, created_at').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
+      supabase.from('campaigns').select('id, name, status, purpose, primary_language, job_location, company_name, caller_name, created_at').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
       supabase.from('candidates').select('id, campaign_id, full_name, mobile_number, status, preferred_language, recruiter_decision, created_at, campaigns(name, primary_language), calls(id, status, language, duration_seconds, created_at)').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
       supabase.from('usage_events').select('id, campaign_id, call_id, provider, minutes, estimated_cost, created_at').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
       supabase.rpc('workspace_credit_balance', { ws: workspaceId }),
@@ -103,19 +104,22 @@ function Workspace({ user, workspace, workspaces, onSwitch, onWorkspacesChanged,
   const [menuOpen, setMenuOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [formCampaign, setFormCampaign] = useState(null)
+  const [startingCampaign, setStartingCampaign] = useState(false)
+  const [campaignDraft, setCampaignDraft] = useState(null)
   const [reportCampaign, setReportCampaign] = useState(null)
   const [drawerContact, setDrawerContact] = useState(null)
   const [addingContact, setAddingContact] = useState(false)
   const [confirmDialog, confirm] = useConfirm()
   const notify = useCallback((next) => setToast(next), [])
   const closeToast = useCallback(() => setToast(null), [])
-  const closeForm = useCallback(() => setFormCampaign(null), [])
+  const closeForm = useCallback(() => { setFormCampaign(null); setCampaignDraft(null) }, [])
 
   const go = (next, options = {}) => { setPage(next); setPageOptions(options); setMenuOpen(false); window.scrollTo(0, 0) }
   const reviewCount = data.candidates.filter(needsReview).length
 
   const actions = {
-    editCampaign: (campaign) => setFormCampaign(campaign || {}),
+    // Editing opens the form; a new campaign first asks: create with AI, or yourself.
+    editCampaign: (campaign) => campaign ? setFormCampaign(campaign) : setStartingCampaign(true),
     openReport: (campaign) => setReportCampaign(campaign),
     openContact: (contact) => setDrawerContact(contact),
     addContact: () => setAddingContact(true),
@@ -181,9 +185,9 @@ function Workspace({ user, workspace, workspaces, onSwitch, onWorkspacesChanged,
     },
 
     duplicateCampaign: async (campaign) => {
-      const choice = await confirm({ title: `Duplicate “${campaign.name}”?`, message: 'The copy gets the same job details and questions. Do you also want to copy its contacts? Copied contacts start as “Not contacted”.', confirmLabel: 'Copy with contacts', secondaryLabel: 'Settings only', icon: 'copy' })
+      const choice = await confirm({ title: `Duplicate “${campaign.name}”?`, message: 'The copy gets the same details and questions. Do you also want to copy its contacts? Copied contacts start as “Not contacted”.', confirmLabel: 'Copy with contacts', secondaryLabel: 'Settings only', icon: 'copy' })
       if (!choice) return
-      const { data: source, error: e1 } = await supabase.from('campaigns').select('name, primary_language, jd_text, job_location, company_name, company_disclosure, caller_name').eq('id', campaign.id).single()
+      const { data: source, error: e1 } = await supabase.from('campaigns').select('name, purpose, call_opening, primary_language, jd_text, job_location, company_name, company_disclosure, caller_name').eq('id', campaign.id).single()
       if (e1) { notify({ tone: 'danger', text: `Couldn’t duplicate: ${e1.message}` }); return }
       const { data: copy, error: e2 } = await supabase.from('campaigns').insert({ ...source, workspace_id: workspace.id, name: `${source.name} (copy)`, status: 'created' }).select('id, name').single()
       if (e2) { notify({ tone: 'danger', text: `Couldn’t duplicate: ${e2.message}` }); return }
@@ -264,7 +268,10 @@ function Workspace({ user, workspace, workspaces, onSwitch, onWorkspacesChanged,
           : <Settings user={user} workspace={workspace} notify={notify} onSignOut={signOut} onWorkspaceRenamed={onWorkspacesChanged} />}
       </main>
 
-      {formCampaign && <CampaignForm workspaceId={workspace.id} campaign={formCampaign} notify={notify} onClose={closeForm} onSaved={(message) => { setFormCampaign(null); notify(message); reload() }} />}
+      {startingCampaign && <CampaignStart workspace={workspace} onClose={() => setStartingCampaign(false)}
+        onManual={() => { setStartingCampaign(false); setCampaignDraft(null); setFormCampaign({}) }}
+        onDraft={(draft) => { setStartingCampaign(false); setCampaignDraft(draft); setFormCampaign({}) }} />}
+      {formCampaign && <CampaignForm workspaceId={workspace.id} campaign={formCampaign} draft={campaignDraft} notify={notify} onClose={closeForm} onSaved={(message) => { setFormCampaign(null); setCampaignDraft(null); notify(message); reload() }} />}
       {reportCampaign && <CampaignReport campaign={reportCampaign} data={data} actions={actions} onClose={() => setReportCampaign(null)} />}
       {drawerContact && <ContactDrawer key={drawerContact.id} contact={drawerContact} notify={notify} onClose={() => setDrawerContact(null)} onCall={actions.callContact} onDelete={actions.deleteContact} onChanged={reload} />}
       {addingContact && <AddContactModal workspaceId={workspace.id} campaigns={data.campaigns} notify={notify} onClose={() => setAddingContact(false)} onSaved={(message) => { setAddingContact(false); notify(message); reload() }} />}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Icon from '../components/Icon'
 import { Badge, Button, EmptyState, IconButton, Progress } from '../components/ui'
 import { CALLABLE, SCREENED, campaignState, formatDate, formatMinutes } from '../lib/format'
+import { purposeLabel } from '../lib/purposes'
 
 export default function Campaigns({ data, actions }) {
   const { campaigns, candidates, usage } = data
@@ -11,7 +12,7 @@ export default function Campaigns({ data, actions }) {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Campaigns</h1><p className="muted">Each campaign is one job opening: its questions, its contacts and its calls.</p></div>
+        <div><h1>Campaigns</h1><p className="muted">Each campaign is one reason for calling: its questions, its contacts and its calls.</p></div>
         <div className="page-actions"><Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>New campaign</Button></div>
       </div>
 
@@ -36,7 +37,7 @@ export default function Campaigns({ data, actions }) {
                       <td>
                         <button className="link-cell" onClick={() => actions.openReport(campaign)}>
                           <b>{campaign.name}</b>
-                          <small>{campaign.primary_language || 'English'} · {campaign.job_location || 'Location not set'}</small>
+                          <small>{campaign.primary_language || 'English'} · {purposeLabel(campaign.purpose)}</small>
                         </button>
                       </td>
                       <td><Badge tone={state.tone}>{state.label}</Badge></td>
@@ -68,7 +69,7 @@ export default function Campaigns({ data, actions }) {
         ) : campaigns.length ? (
           <EmptyState icon="search" title="No matching campaigns">Try a different search.</EmptyState>
         ) : (
-          <EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create a campaign</Button>}>Set up a job, its screening questions and the contacts to call.</EmptyState>
+          <EmptyState icon="megaphone" title="No campaigns yet" action={<Button variant="primary" icon="plus" onClick={() => actions.editCampaign()}>Create a campaign</Button>}>Say what the calls are for, the questions to ask and the contacts to call.</EmptyState>
         )}
       </div>
     </div>
